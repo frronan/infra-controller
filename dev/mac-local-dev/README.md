@@ -53,7 +53,11 @@ The script is fully self-contained and idempotent. On each run it:
    missing or stale (`gen-certs.sh` is idempotent).
 4. Starts a **Postgres** container (`pgdev`) on port **5432** with SSL if not
    already running.
-5. Creates `/opt/nico/firmware` (may prompt for `sudo` once).
+5. Creates the firmware directories (no `sudo`). They default to
+   `~/.nico-localdev/firmware` and `~/.nico-localdev/firmware-download-cache`;
+   override with `NICO_FIRMWARE_DIR` and `NICO_FIRMWARE_CACHE_DIR`. The script
+   passes them to `nico-api` as `firmware_global.firmware_directory` and
+   `firmware_global.firmware_download_cache_directory` in the generated config.
 6. Writes a temporary resolved config to `/tmp/nico-api-config-<PID>.toml`
    with absolute TLS cert paths (the checked-in config uses paths relative to
    `$CWD`, which would break when launched from an IDE).
