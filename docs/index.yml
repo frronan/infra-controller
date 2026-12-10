@@ -684,6 +684,8 @@ navigation:
           contents:
             - page: Codebase Overview
               path: codebase_overview.md
+            - page: Components
+              path: components.md
             - page: Bootable Artifacts
               path: bootable_artifacts.md
             - page: Local Development
