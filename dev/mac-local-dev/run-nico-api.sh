@@ -158,12 +158,15 @@ export VAULT_PKI_ROLE_NAME="role"
 export VAULT_TOKEN="$(cat "$TOKEN_FILE")"
 
 # -----------------------------------------------------------------------------
-# Firmware directory (nico expects this)
+# Firmware directories
+# Override with NICO_FIRMWARE_DIR / NICO_FIRMWARE_CACHE_DIR. Defaults live under
+# $HOME so no sudo is needed. They are written into the generated config below
+# as firmware_global.firmware_directory / firmware_download_cache_directory.
 # -----------------------------------------------------------------------------
-if [ ! -d /opt/carbide/firmware ]; then
-  info "Creating /opt/carbide/firmware (may prompt for password)..."
-  sudo mkdir -p /opt/carbide/firmware
-fi
+FIRMWARE_DIR="${NICO_FIRMWARE_DIR:-$HOME/.nico-localdev/firmware}"
+FIRMWARE_CACHE_DIR="${NICO_FIRMWARE_CACHE_DIR:-$HOME/.nico-localdev/firmware-download-cache}"
+mkdir -p "$FIRMWARE_DIR" "$FIRMWARE_CACHE_DIR"
+ok "Firmware dir: $FIRMWARE_DIR (cache: $FIRMWARE_CACHE_DIR)"
 
 # -----------------------------------------------------------------------------
 # Generate a resolved config with absolute TLS paths
@@ -185,7 +188,13 @@ NICO_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nico-api-config.XXXXXX")" || die "Fai
 NICO_TMP_CONFIG="$NICO_TMP_DIR/nico-api-config.toml"
 trap 'rm -rf "$NICO_TMP_DIR"' EXIT
 sed "s|= \"dev/|= \"$REPO_ROOT/dev/|g" \
-  "$REPO_ROOT/dev/mac-local-dev/nico-api-config.toml" > "$NICO_TMP_CONFIG"
+  "$REPO_ROOT/dev/mac-local-dev/nico-api-config.toml" |
+  awk -v fw="$FIRMWARE_DIR" -v cache="$FIRMWARE_CACHE_DIR" '
+    { print }
+    /^\[firmware_global\]/ {
+      printf "firmware_directory = \"%s\"\n", fw
+      printf "firmware_download_cache_directory = \"%s\"\n", cache
+    }' > "$NICO_TMP_CONFIG"
 ok "Resolved config written to $NICO_TMP_CONFIG"
 
 # -----------------------------------------------------------------------------
