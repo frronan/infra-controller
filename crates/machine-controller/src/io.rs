@@ -485,10 +485,131 @@ impl StateControllerIO for MachineStateControllerIO {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use carbide_test_support::{Check, check_values};
+    use carbide_uuid::network::NetworkSegmentId;
+    use model::instance::config::InstanceConfig;
+    use model::instance::config::network::InstanceNetworkConfig;
+    use model::instance::config::tenant_config::TenantConfig;
+    use model::instance::snapshot::InstanceSnapshot;
+    use model::instance::status::InstanceStatusObservations;
+    use model::machine::InstanceState;
     use model::machine_boot_interface::MachineBootInterfaceTarget;
+    use model::os::{InlineIpxe, OperatingSystem, OperatingSystemVariant};
+    use model::test_support::machine_snapshot::{host_machine_id, managed_host_state_snapshot};
 
     use super::*;
+
+    /// Phone-home enabled, no contact recorded, DPU networking, not being deleted.
+    fn instance_awaiting_phone_home() -> InstanceSnapshot {
+        let version = ConfigVersion::initial();
+        InstanceSnapshot {
+            id: uuid::Uuid::new_v4().into(),
+            machine_id: host_machine_id().into(),
+            instance_type_id: None,
+            metadata: Default::default(),
+            config: InstanceConfig {
+                tenant: TenantConfig {
+                    tenant_organization_id: "tenant-a".parse().unwrap(),
+                    tenant_keyset_ids: Vec::new(),
+                    hostname: None,
+                },
+                os: OperatingSystem {
+                    user_data: None,
+                    variant: OperatingSystemVariant::Ipxe(InlineIpxe {
+                        ipxe_script: "boot".to_owned(),
+                    }),
+                    phone_home_enabled: true,
+                    run_provisioning_instructions_on_every_boot: false,
+                },
+                network: InstanceNetworkConfig::for_segment_ids(
+                    &[NetworkSegmentId::new()],
+                    &[],
+                    &[],
+                ),
+                infiniband: Default::default(),
+                network_security_group_id: None,
+                extension_services: Default::default(),
+                nvlink: Default::default(),
+                spxconfig: Default::default(),
+                power_profile: None,
+            },
+            nic_firmware_snapshot: None,
+            config_version: version,
+            network_config_version: version,
+            ib_config_version: version,
+            storage_config_version: version,
+            extension_services_config_version: version,
+            nvlink_config_version: version,
+            spx_config_version: version,
+            observations: InstanceStatusObservations {
+                network: HashMap::new(),
+                extension_services: HashMap::new(),
+                phone_home_last_contact: None,
+            },
+            use_custom_pxe_on_boot: false,
+            custom_pxe_reboot_requested: false,
+            deleted: None,
+            update_network_config_request: None,
+        }
+    }
+
+    /// The controller's SLA verdict for a host that entered `Assigned/Ready` long ago, given
+    /// the configured phone-home limit and the host's instance.
+    fn ready_sla(
+        (limit, instance): (Option<std::time::Duration>, Option<InstanceSnapshot>),
+    ) -> (Option<std::time::Duration>, bool) {
+        let io = MachineStateControllerIO {
+            sla_config: MachineSlaConfig::default().with_phone_home_pending(limit),
+            ..Default::default()
+        };
+        let snapshot = ManagedHostStateSnapshot {
+            instance,
+            ..managed_host_state_snapshot()
+        };
+        let state = Versioned::new(
+            ManagedHostState::Assigned {
+                instance_state: InstanceState::Ready,
+            },
+            ConfigVersion::invalid(),
+        );
+        let sla = io.state_sla(&state, &snapshot);
+        (sla.sla, sla.time_in_state_above_sla)
+    }
+
+    #[test]
+    fn state_sla_applies_the_phone_home_limit_only_to_an_awaiting_instance() {
+        let limit = std::time::Duration::from_secs(2 * 60 * 60);
+        let mut phoned_home = instance_awaiting_phone_home();
+        phoned_home.observations.phone_home_last_contact = Some(chrono::Utc::now());
+
+        check_values(
+            [
+                Check {
+                    scenario: "limit set, instance awaiting phone-home",
+                    input: (Some(limit), Some(instance_awaiting_phone_home())),
+                    expect: (Some(limit), true),
+                },
+                Check {
+                    scenario: "limit set, instance has phoned home",
+                    input: (Some(limit), Some(phoned_home)),
+                    expect: (None, false),
+                },
+                Check {
+                    scenario: "limit set, no instance",
+                    input: (Some(limit), None),
+                    expect: (None, false),
+                },
+                Check {
+                    scenario: "limit unset, instance awaiting phone-home",
+                    input: (None, Some(instance_awaiting_phone_home())),
+                    expect: (None, false),
+                },
+            ],
+            ready_sla,
+        );
+    }
 
     #[test]
     fn terminal_ready_boot_config_requires_manual_intervention() {

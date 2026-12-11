@@ -6917,6 +6917,17 @@ path = "credentials.yaml"
     }
 
     #[test]
+    fn deserialize_serialize_machine_controller_config_with_phone_home_pending_sla() {
+        let input = MachineStateControllerConfig {
+            phone_home_pending_sla: Some(Duration::minutes(30)),
+            ..Default::default()
+        };
+        let config_str = serde_json::to_string(&input).unwrap();
+        let config: MachineStateControllerConfig = serde_json::from_str(&config_str).unwrap();
+        assert_eq!(config, input);
+    }
+
+    #[test]
     fn deserialize_machine_controller_config() {
         let config = r#"{"dpu_wait_time": "20m","power_down_wait":"10s",
         "failure_retry_time":"1h30m", "dpu_up_threshold": "1w",
@@ -7027,6 +7038,39 @@ path = "credentials.yaml"
             }
             "a timeout must be a duration" {
                 "invalid" => Fails,
+            }
+        );
+    }
+
+    #[test]
+    fn phone_home_pending_sla_accepts_only_one_minute_to_seven_days() {
+        scenarios!(
+            run = |limit: Option<&str>| {
+                let config_json = match limit {
+                    Some(limit) => format!(r#"{{"phone_home_pending_sla":"{limit}"}}"#),
+                    None => "{}".to_owned(),
+                };
+                serde_json::from_str::<MachineStateControllerConfig>(&config_json)
+                    .map(|config| config.phone_home_pending_sla)
+                    .map_err(drop)
+            };
+            "omitting the key applies no SLA" {
+                None => Yields(None),
+            }
+            "a duration within the range is kept, bounds included" {
+                Some("30m") => Yields(Some(Duration::minutes(30))),
+                Some("1m") => Yields(Some(Duration::minutes(1))),
+                Some("7d") => Yields(Some(Duration::days(7))),
+            }
+            "a duration outside the range fails configuration loading" {
+                Some("59s") => Fails,
+                Some("8d") => Fails,
+                Some("0s") => Fails,
+                Some("-5m") => Fails,
+            }
+            "a value that is not a duration fails configuration loading" {
+                Some("invalid") => Fails,
+                Some("") => Fails,
             }
         );
     }
