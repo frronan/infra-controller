@@ -5,10 +5,11 @@
 | | |
 |---|---|
 | Issue | [#8240](https://github.com/dsx-ai-factory/infra-controller/issues/8240) "feat: enforce a deadline on pending phone-home so a hung OS install fails instead of staying in Provisioning" (open, Enhancement, priority High, filed 2026-10-27, no comments, no assignee) |
-| Reviewed commit | [45894f754](https://github.com/dsx-ai-factory/infra-controller/commit/45894f7545ef411d78d5f09d168bf36ef49c5f9c), full SHA `45894f7545ef411d78d5f09d168bf36ef49c5f9c` (upstream main, 2026-12-11) |
-| Commit the issue cites | `b88d14ce8ca86c568c987f2c221d5b4fae66a65a` (upstream main, 2026-10-01). The issue's code references were accurate there; all have since moved (section 4.1). |
+| Code snapshot ("reviewed commit") | [45894f754](https://github.com/dsx-ai-factory/infra-controller/commit/45894f7545ef411d78d5f09d168bf36ef49c5f9c): the last commit on upstream `main` when this investigation started (2026-12-11, 17:44 UTC). Every code link in this document is pinned to it, so the links stay correct as `main` moves. Full SHA `45894f7545ef411d78d5f09d168bf36ef49c5f9c`. |
+| Drift since the snapshot | Three commits have landed on `main` since ([88432b7d8](https://github.com/dsx-ai-factory/infra-controller/commit/88432b7d8714e37eeb8913fc511d3b15219ae359), [b81298069](https://github.com/dsx-ai-factory/infra-controller/commit/b81298069d353095dadf100efd936a133c428567), [52f82cedc](https://github.com/dsx-ai-factory/infra-controller/commit/52f82cedc56b24d137f8be42912343c1ff379312)): a docs change and two test-fixture refactors. No production file this analysis cites has changed. Two cited test files have (`instance_reboot.rs` +20/-2, `machine_states.rs` +120/-166, fixture refactors); the three tests cited from them still exist at the new tip, and the links here still point at the snapshot. Checked 2026-12-11, 20:30 UTC; repeat before the design stage starts. |
+| Commit the issue cites (comparison base) | `b88d14ce8ca86c568c987f2c221d5b4fae66a65a` (upstream `main`, 2026-10-01). The issue's code references were accurate there; all have since moved (section 4.1). Used to show what changed in each definition since the issue was filed. |
 | Evidence tags | **[verified]** the orchestrator read the cited lines at the reviewed commit. **[reported]** an investigator reported it and it was not re-read. |
-| Method | Three independent read-only investigators (state machine and SLA; phone-home, API and config surface; premises and prior art), an adversarial pass aimed at their gaps, orchestrator re-verification of load-bearing lines, and a search of the repo's issues and PRs for linked and keyword-related discussion. Every link below is resolved from git at the pinned commit. |
+| Method | Three independent read-only investigators (state machine and SLA; phone-home, API and config surface; premises and prior art), an adversarial pass aimed at their gaps, orchestrator re-verification of load-bearing lines, a search of the repo's issues and PRs for linked and keyword-related discussion, and a prior-fix check (GitHub's link data, mention and keyword searches, and a file-overlap scan of every open PR; section 6.1). Every link below is resolved from git at the pinned commit. |
 
 ## 1. TL;DR
 
@@ -20,6 +21,7 @@ The need is real: after Core serves the tenant iPXE script, a hung installer pro
 4. **It conflicts with documented behaviour.** The FAQ says NICo does not auto-fail provisioning and SLAs only observe (F4).
 5. **"Pending phone-home" measures more than the installer.** Phone-home is injected into the target OS, so a deadline cannot tell an installer hang from a first-boot or cloud-init problem (F6).
 6. **There is prior art and live discussion.** A draft PR, [#5087](https://github.com/dsx-ai-factory/infra-controller/issues/5087), already proposed a state, stored timestamps, a deadline and a `Failed` cause, and was auto-closed as stale, not rejected (F7). [#10091](https://github.com/dsx-ai-factory/infra-controller/issues/10091) (phone-home disabled) and [#8325](https://github.com/dsx-ai-factory/infra-controller/issues/8325) (`state_details`) are open with maintainers asking for decisions, so the design should be settled with them (section 6).
+7. **No open PR already fixes this.** None of the issue and its twins has a linked PR, no open PR matches by mention or keyword, and of 175 open PRs none changes the tenant status mapping, the iPXE handler, the SLA or config code, or the REST instance mapping (section 6.1). The closest in-flight work is open PR [#10330](https://github.com/dsx-ai-factory/infra-controller/issues/10330), which is groundwork at most.
 
 ## 2. What I need from you
 
@@ -197,6 +199,22 @@ Found by following links, searching for items that mention the issue, and keywor
 | [#8938](https://github.com/dsx-ai-factory/infra-controller/issues/8938) Reconcile instance reboots through the machine controller | open | Changes the `Ready` arm and the custom-iPXE reboot path. |
 | [#5938](https://github.com/dsx-ai-factory/infra-controller/issues/5938) API to release or reset a machine whose instance is unreachable | closed | Release of a stranded instance (F3). |
 | [#9667](https://github.com/dsx-ai-factory/infra-controller/issues/9667) Developer observability for machine provisioning | open | Adjacent observability work. |
+
+### 6.1 Is there already a PR that fixes this?
+
+**No**, as of 2026-12-11 (about 20:30 UTC). Five independent checks:
+
+| Check | Result |
+|---|---|
+| GitHub's own link data (closing and linked PRs, cross-references) on [#8240](https://github.com/dsx-ai-factory/infra-controller/issues/8240), [#10091](https://github.com/dsx-ai-factory/infra-controller/issues/10091), [#8325](https://github.com/dsx-ai-factory/infra-controller/issues/8325), [#8241](https://github.com/dsx-ai-factory/infra-controller/issues/8241) | None on any of the four. |
+| PRs that mention those issue numbers | None relevant; the hits were numeric coincidences in unrelated PRs. |
+| Keyword search of open PRs: phone home, `state_details`, provisioning deadline or timeout, Ready SLA, `WaitingForRebootToReady`, guest readiness, boot handoff, stalled install | Nothing relevant. |
+| File-overlap scan: every open PR (175) compared with the files this analysis cites | Seven PRs change a large shared file (`handler.rs` or the `machine/mod.rs` model) for unrelated reasons: [#8892](https://github.com/dsx-ai-factory/infra-controller/issues/8892), [#9651](https://github.com/dsx-ai-factory/infra-controller/issues/9651), [#9653](https://github.com/dsx-ai-factory/infra-controller/issues/9653), [#9688](https://github.com/dsx-ai-factory/infra-controller/issues/9688), [#9699](https://github.com/dsx-ai-factory/infra-controller/issues/9699), [#10140](https://github.com/dsx-ai-factory/infra-controller/issues/10140), [#10354](https://github.com/dsx-ai-factory/infra-controller/issues/10354). None changes the tenant status mapping, the iPXE handler, the SLA and config code, the processor, or the REST instance mapping. [#10140](https://github.com/dsx-ai-factory/infra-controller/issues/10140) ("block allocation until DPUs apply network config") changes the allocation sequence before `Ready`; it is not about phone-home. |
+| PRs merged since 2026-12-08 (100) | None concerns phone-home, a `Ready` deadline, `state_details` or guest readiness. |
+
+Closest in-flight work: open PR [#10330](https://github.com/dsx-ai-factory/infra-controller/issues/10330) moves restart detection into the BMC power drivers (it changes `bmc-backend`, `bmc-drivers` and one reboot test, not the status or SLA code). It could become groundwork for re-gating `Ready` where restart evidence exists, which is why it is in section 6, but it does not address this issue. Closest prior attempt: draft PR [#5087](https://github.com/dsx-ai-factory/infra-controller/issues/5087), auto-closed as stale (F7).
+
+Limits: the checks read public pages and the public search API, so keyword search can miss a PR that uses none of the terms (the file-overlap scan covers that case), and file lists for very large PRs can be truncated. Repeat the check when the design stage starts; the open-PR list changes daily.
 
 ## 7. Scope of the work by direction
 
