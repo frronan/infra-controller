@@ -472,12 +472,13 @@ impl StateControllerIO for MachineStateControllerIO {
         state: &Versioned<Self::ControllerState>,
         object_state: &Self::State,
     ) -> StateSla {
-        machine::state_sla(
+        machine::state_sla_with_instance(
             &object_state.host_snapshot.id,
             &state.value,
             &state.version,
             &object_state.aggregate_health,
             &self.sla_config,
+            object_state.instance.as_ref(),
         )
     }
 }

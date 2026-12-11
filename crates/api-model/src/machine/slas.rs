@@ -133,11 +133,58 @@ pub const DECOMMISSIONING_WAITING_FOR_BMC_DHCP_ACKNOWLEDGEMENT: Duration =
 /// decommissioning.
 pub const DECOMMISSIONING_DELETING_MANAGED_CREDENTIALS: Duration = Duration::from_secs(5 * 60);
 
+/// Shortest accepted `phone_home_pending_sla`. Keep in sync with the range stated by
+/// [`validate_phone_home_pending_sla`].
+const PHONE_HOME_PENDING_SLA_MIN: Duration = Duration::from_secs(60);
+
+/// Longest accepted `phone_home_pending_sla`. Keep in sync with the range stated by
+/// [`validate_phone_home_pending_sla`].
+const PHONE_HOME_PENDING_SLA_MAX: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Rejects a `phone_home_pending_sla` outside 1 minute to 7 days (both inclusive).
+///
+/// Configuration loading calls this so that an out-of-range value stops startup before the
+/// controller uses it.
+pub(super) fn validate_phone_home_pending_sla(limit: Duration) -> Result<(), String> {
+    if (PHONE_HOME_PENDING_SLA_MIN..=PHONE_HOME_PENDING_SLA_MAX).contains(&limit) {
+        Ok(())
+    } else {
+        Err(format!(
+            "phone_home_pending_sla must be at least 1m and at most 7d, got {limit:?}"
+        ))
+    }
+}
+
+/// Deserializes `machine_state_controller.phone_home_pending_sla`: an optional duration string
+/// such as `"30m"`, where a value outside the bounds of [`validate_phone_home_pending_sla`]
+/// fails configuration loading.
+pub fn deserialize_phone_home_pending_sla<'de, D>(
+    deserializer: D,
+) -> Result<Option<chrono::Duration>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+
+    Option::<String>::deserialize(deserializer)?
+        .map(|value| {
+            let limit = duration_str::parse(&value)?;
+            validate_phone_home_pending_sla(limit)
+                .map_err(|error| format!("machine_state_controller.{error}"))?;
+            chrono::Duration::from_std(limit).map_err(|error| error.to_string())
+        })
+        .transpose()
+        .map_err(serde::de::Error::custom)
+}
+
 /// Configuration for machine state SLA durations.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MachineSlaConfig {
     /// SLA for the Assigned/BootingWithDiscoveryImage state.
     pub assigned_booting_with_discovery_image: Duration,
+    /// SLA for the Assigned/Ready state while the instance is awaiting phone-home.
+    /// `None` (the default) means that state has no SLA.
+    pub phone_home_pending: Option<Duration>,
 }
 
 impl Default for MachineSlaConfig {
@@ -156,6 +203,14 @@ impl MachineSlaConfig {
             // Set to 1.1 * failure_retry_time so the SLA fires
             // shortly after the retry would have triggered.
             assigned_booting_with_discovery_image: failure_retry_time * 11 / 10,
+            phone_home_pending: None,
         }
+    }
+
+    /// Sets the SLA for an `Assigned/Ready` instance that is awaiting phone-home.
+    /// The limit is not validated here; see [`validate_phone_home_pending_sla`].
+    pub fn with_phone_home_pending(mut self, limit: Option<Duration>) -> Self {
+        self.phone_home_pending = limit;
+        self
     }
 }

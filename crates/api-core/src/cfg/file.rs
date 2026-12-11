@@ -6899,6 +6899,7 @@ path = "credentials.yaml"
             boot_interface_observation_interval: Duration::hours(2),
             full_lockdown_recovery_enabled: true,
             instance_reboot_queue_enabled: true,
+            phone_home_pending_sla: None,
         };
 
         let config_str = serde_json::to_string(&input).unwrap();
@@ -6951,6 +6952,7 @@ path = "credentials.yaml"
                 boot_interface_observation_interval: Duration::hours(2),
                 full_lockdown_recovery_enabled: false,
                 instance_reboot_queue_enabled: false,
+                phone_home_pending_sla: None,
             }
         );
     }
@@ -6978,6 +6980,7 @@ path = "credentials.yaml"
                 boot_interface_observation_interval: Duration::minutes(10),
                 full_lockdown_recovery_enabled: false,
                 instance_reboot_queue_enabled: false,
+                phone_home_pending_sla: None,
             }
         );
     }

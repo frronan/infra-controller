@@ -91,6 +91,8 @@ pub mod machine_search_config;
 pub mod network;
 pub mod nic_firmware;
 pub mod nvlink;
+#[cfg(test)]
+mod phone_home_sla_tests;
 pub mod spx;
 pub mod spx_multiplane;
 pub mod status;
@@ -3673,7 +3675,29 @@ pub struct DpuInitNextStateResolver;
 pub struct InstanceNextStateResolver;
 pub struct MachineNextStateResolver;
 
-/// Returns the SLA for the current state.
+/// Returns the SLA for the current state, without the host's instance.
+///
+/// The same as [`state_sla_with_instance`] with no instance, so the SLA that depends on
+/// the instance (`Assigned/Ready` while it awaits phone-home) does not apply. Callers
+/// that have the host's instance snapshot should use [`state_sla_with_instance`].
+pub fn state_sla(
+    machine_id: &MachineId,
+    state: &ManagedHostState,
+    state_version: &ConfigVersion,
+    aggregate_health: &health_report::HealthReport,
+    sla_config: &slas::MachineSlaConfig,
+) -> StateSla {
+    state_sla_with_instance(
+        machine_id,
+        state,
+        state_version,
+        aggregate_health,
+        sla_config,
+        None,
+    )
+}
+
+/// Returns the SLA for the current state, using the host's instance where the SLA depends on it.
 ///
 /// If any alert in `aggregate_health` carries the `ExcludeFromStateMachineSla` classification,
 /// no SLA applies regardless of the current state. This allows operators to suppress
@@ -3682,12 +3706,18 @@ pub struct MachineNextStateResolver;
 /// Health can only waive the SLA, never impose or shorten one. The DPU service
 /// sync hold gauges rely on that to skip loading health for hosts that are
 /// within their limit without it.
-pub fn state_sla(
+///
+/// `Assigned/Ready` has an SLA only when `sla_config.phone_home_pending` is set and the
+/// `instance` is awaiting phone-home ([`InstanceSnapshot::is_awaiting_phone_home`]). Its
+/// clock is the time in `Ready`, which restarts when `Ready` is entered again. Callers that do
+/// not load the instance, such as the API's machine lookups, get no SLA for `Ready` by design.
+pub fn state_sla_with_instance(
     machine_id: &MachineId,
     state: &ManagedHostState,
     state_version: &ConfigVersion,
     aggregate_health: &health_report::HealthReport,
     sla_config: &slas::MachineSlaConfig,
+    instance: Option<&InstanceSnapshot>,
 ) -> StateSla {
     let exclude = health_report::HealthAlertClassification::exclude_from_state_machine_sla();
     if aggregate_health
@@ -3822,7 +3852,12 @@ pub fn state_sla(
         }
         ManagedHostState::NicFirmwareUpdating { .. } => StateSla::no_sla(),
         ManagedHostState::Assigned { instance_state } => match instance_state {
-            InstanceState::Ready => StateSla::no_sla(),
+            InstanceState::Ready => match (sla_config.phone_home_pending, instance) {
+                (Some(limit), Some(instance)) if instance.is_awaiting_phone_home() => {
+                    StateSla::with_sla(limit, time_in_state)
+                }
+                _ => StateSla::no_sla(),
+            },
             InstanceState::BootingWithDiscoveryImage { retry } => {
                 if retry.count > 1 {
                     StateSla::with_sla(std::time::Duration::ZERO, time_in_state)
