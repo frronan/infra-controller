@@ -380,6 +380,18 @@ and `failure_retry_time` knobs:
 Defaults are reasonable; touch these only when you have a specific timing
 constraint.
 
+`[machine_state_controller] phone_home_pending_sla` is optional and unset by
+default. Unset, an instance that is waiting for phone-home has no SLA. Set it to
+a duration from `1m` to `7d`, such as `"30m"`, to have the controller report a
+host above SLA when its instance has waited longer than that in `Assigned/Ready`
+for phone-home. The report is the `state="assigned"` series of
+`carbide_machines_per_state_above_sla` and the alerts built on it. The setting
+never changes the instance's state. It is reported only through those metrics
+and alerts: the API's `time_in_state_above_sla` field and the admin web UI's
+SLA column do not show it, because those paths do not load the instance.
+Out-of-range values fail startup, and changes require an API restart.
+See [`crates/api-core/src/cfg/README.md` → MachineStateControllerConfig](../../../crates/api-core/src/cfg/README.md#machinestatecontrollerconfig).
+
 `[machine_state_controller.controller] max_concurrency` (default 10) caps how
 many machine handlers run at the same time. Raise it for large sites, since time
 to `ready` scales with hosts divided by this value. Values of 80 to 120 suited a
