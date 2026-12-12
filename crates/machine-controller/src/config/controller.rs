@@ -16,7 +16,7 @@
  */
 
 use carbide_state_controller_common::config::StateControllerConfig;
-use carbide_utils::config::{as_duration, as_std_duration};
+use carbide_utils::config::{as_duration, as_option_duration, as_std_duration};
 use chrono::Duration;
 use duration_str::deserialize_duration_chrono;
 use serde::{Deserialize, Serialize};
@@ -150,6 +150,19 @@ pub struct MachineStateControllerConfig {
         serialize_with = "as_duration"
     )]
     pub boot_interface_observation_interval: Duration,
+    /// Optional SLA for an instance in `Assigned/Ready` that is awaiting phone-home
+    /// (phone-home enabled, no contact recorded yet, NICo-managed networking, no deletion
+    /// requested). Unset, the default, means no SLA. A duration such as `"30m"`; accepts
+    /// 1 minute to 7 days inclusive, and any other value fails configuration loading.
+    /// Observability only: an instance past the limit is reported above SLA by the state
+    /// SLA metrics and the stuck-above-SLA alerts built on them, and nothing changes the
+    /// instance or its state. The clock is the time in `Ready`. Changes require an API restart.
+    #[serde(
+        default,
+        deserialize_with = "model::machine::slas::deserialize_phone_home_pending_sla",
+        serialize_with = "as_option_duration"
+    )]
+    pub phone_home_pending_sla: Option<Duration>,
 }
 
 impl MachineStateControllerConfig {
@@ -199,6 +212,7 @@ impl MachineStateControllerConfig {
             // Keep periodic Redfish reads out of unrelated controller tests.
             // Focused tests explicitly age the observation they exercise.
             boot_interface_observation_interval: Duration::weeks(52),
+            phone_home_pending_sla: None,
         }
     }
 
@@ -266,6 +280,7 @@ impl Default for MachineStateControllerConfig {
                 MachineStateControllerConfig::polling_bios_setup_stuck_threshold_default(),
             boot_interface_observation_interval:
                 MachineStateControllerConfig::boot_interface_observation_interval_default(),
+            phone_home_pending_sla: None,
         }
     }
 }

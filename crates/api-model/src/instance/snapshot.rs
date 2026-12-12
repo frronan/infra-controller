@@ -190,6 +190,18 @@ pub struct InstanceSnapshot {
     // pub(crate) finished: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+impl InstanceSnapshot {
+    /// Returns true while the instance still owes a phone-home: deletion is not requested,
+    /// phone-home is enabled, no contact is recorded, and networking is not operator-managed.
+    /// Operator-managed networks do not use phone-home to determine tenant readiness.
+    pub(crate) fn is_awaiting_phone_home(&self) -> bool {
+        self.deleted.is_none()
+            && self.config.os.phone_home_enabled
+            && self.observations.phone_home_last_contact.is_none()
+            && !self.config.network.uses_operator_managed_networking()
+    }
+}
+
 /// This represents the structure of an instance we get from postgres via the row_to_json or
 /// JSONB_AGG functions. Its fields need to match the column names of the instances table exactly.
 /// It's expected that we read this directly from the JSON returned by the query, and then

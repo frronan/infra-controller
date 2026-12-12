@@ -2293,8 +2293,16 @@ async fn initialize_and_start_controllers<'a>(
     // The machine state controller and the DPU service sync hold monitor must
     // judge whether a host is past its SLA the same way, so both get these.
     let machine_host_health = carbide_config.host_health;
+    // Configuration loading already rejected a limit outside its bounds, so every
+    // configured limit converts.
     let machine_sla_config = model::machine::slas::MachineSlaConfig::new(
         carbide_config.machine_state_controller.failure_retry_time,
+    )
+    .with_phone_home_pending(
+        carbide_config
+            .machine_state_controller
+            .phone_home_pending_sla
+            .and_then(|limit| limit.to_std().ok()),
     );
 
     // handles need to be stored in a variable

@@ -17267,7 +17267,16 @@ type PowerShelfHealthHistoriesRequest struct {
 	// Optional: Start time of the range (inclusive) for filtering health history
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// Optional: End time of the range (inclusive) for filtering health history
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Zero or omitted returns all matching records. A positive value limits the
+	// total records per page across power shelves, capped at RuntimeConfig.max_find_by_ids.
+	// Pages are separate reads in descending history record ID order. Retention
+	// may remove older records between requests.
+	PageSize uint32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Empty on the first page. Copy the preceding next_page_token and keep the
+	// power shelf IDs and time bounds unchanged. Invalid tokens or a token without a
+	// positive page_size return INVALID_ARGUMENT.
+	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17321,6 +17330,20 @@ func (x *PowerShelfHealthHistoriesRequest) GetEndTime() *timestamppb.Timestamp {
 		return x.EndTime
 	}
 	return nil
+}
+
+func (x *PowerShelfHealthHistoriesRequest) GetPageSize() uint32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *PowerShelfHealthHistoriesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
 }
 
 type PowerShelfQuery struct {
@@ -18862,7 +18885,16 @@ type SwitchHealthHistoriesRequest struct {
 	// Optional: Start time of the range (inclusive) for filtering health history
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// Optional: End time of the range (inclusive) for filtering health history
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Zero or omitted returns all matching records. A positive value limits the
+	// total records per page across switches, capped at RuntimeConfig.max_find_by_ids.
+	// Pages are separate reads in descending history record ID order. Retention
+	// may remove older records between requests.
+	PageSize uint32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Empty on the first page. Copy the preceding next_page_token and keep the
+	// switch IDs and time bounds unchanged. Invalid tokens or a token without a
+	// positive page_size return INVALID_ARGUMENT.
+	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18916,6 +18948,20 @@ func (x *SwitchHealthHistoriesRequest) GetEndTime() *timestamppb.Timestamp {
 		return x.EndTime
 	}
 	return nil
+}
+
+func (x *SwitchHealthHistoriesRequest) GetPageSize() uint32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *SwitchHealthHistoriesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
 }
 
 type StateHistories struct {
@@ -25911,7 +25957,16 @@ type MachineHealthHistoriesRequest struct {
 	// Optional: Start time of the range (inclusive) for filtering health history
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// Optional: End time of the range (inclusive) for filtering health history
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Zero or omitted returns all matching records. A positive value limits the
+	// total records per page across machines, capped at RuntimeConfig.max_find_by_ids.
+	// Pages are separate reads in descending history record ID order. Retention
+	// may remove older records between requests.
+	PageSize uint32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Empty on the first page. Copy the preceding next_page_token and keep the
+	// machine IDs and time bounds unchanged. Invalid tokens or a token without a
+	// positive page_size return INVALID_ARGUMENT.
+	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -25967,11 +26022,25 @@ func (x *MachineHealthHistoriesRequest) GetEndTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *MachineHealthHistoriesRequest) GetPageSize() uint32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *MachineHealthHistoriesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
 type HealthHistories struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Health history keyed by the requested resource ID.
 	Histories map[string]*HealthHistoryRecords `protobuf:"bytes,1,rep,name=histories,proto3" json:"histories,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Present for paged rack history replies. Empty marks the last page.
+	// Present for paged history replies. Empty marks the last page.
 	// Absent for full-history replies, including those from older servers.
 	NextPageToken *string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3,oneof" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -27294,8 +27363,12 @@ type MachineStatus struct {
 	// Read the host's status for that reservation. Without a saved record this protobuf field
 	// is unset and the Rust machine JSON renders it as null.
 	NicFirmwareDispatch *NicFirmwareDispatchStatus `protobuf:"bytes,27,opt,name=nic_firmware_dispatch,json=nicFirmwareDispatch,proto3,oneof" json:"nic_firmware_dispatch,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Distinct SKU IDs, sorted, that the host BMC reports as Redfish `SKU` on its GPU
+	// chassis (`HGX_GPU_*` with a `Model`), exactly as reported, for example `0x6C070000`.
+	// A blank SKU or `NA` is not reported. Empty when the GPU SKUs are unknown, and on DPUs.
+	GpuSkus       []string `protobuf:"bytes,28,rep,name=gpu_skus,json=gpuSkus,proto3" json:"gpu_skus,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MachineStatus) Reset() {
@@ -27513,6 +27586,13 @@ func (x *MachineStatus) GetBmcStatus() *BmcStatus {
 func (x *MachineStatus) GetNicFirmwareDispatch() *NicFirmwareDispatchStatus {
 	if x != nil {
 		return x.NicFirmwareDispatch
+	}
+	return nil
+}
+
+func (x *MachineStatus) GetGpuSkus() []string {
+	if x != nil {
+		return x.GpuSkus
 	}
 	return nil
 }
@@ -36200,8 +36280,14 @@ type PxeInstructions struct {
 	// segment). When set, nico-pxe uses these instead of its global
 	// env var URLs, allowing external hosts to reach services via an
 	// alternate hostname or IP that they can resolve.
-	ApiUrlOverride       *string `protobuf:"bytes,2,opt,name=api_url_override,json=apiUrlOverride,proto3,oneof" json:"api_url_override,omitempty"`
-	PxeUrlOverride       *string `protobuf:"bytes,3,opt,name=pxe_url_override,json=pxeUrlOverride,proto3,oneof" json:"pxe_url_override,omitempty"`
+	ApiUrlOverride *string `protobuf:"bytes,2,opt,name=api_url_override,json=apiUrlOverride,proto3,oneof" json:"api_url_override,omitempty"`
+	// PXE service URL for boot script rendering. nico-api supplies an applicable
+	// external_pxe_url or, when absent, a nonempty nico_pxe_service_url.
+	// If this field is absent, nico-pxe uses its CARBIDE_PXE_URL fallback.
+	PxeUrlOverride *string `protobuf:"bytes,3,opt,name=pxe_url_override,json=pxeUrlOverride,proto3,oneof" json:"pxe_url_override,omitempty"`
+	// Static artifact URL override for external clients.
+	// When present, this field takes precedence over CARBIDE_STATIC_PXE_URL and
+	// DHCP discovery for artifact downloads.
 	StaticPxeUrlOverride *string `protobuf:"bytes,4,opt,name=static_pxe_url_override,json=staticPxeUrlOverride,proto3,oneof" json:"static_pxe_url_override,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -36501,6 +36587,9 @@ type CloudInitInstructions struct {
 	// env var URLs, allowing external hosts to reach services via an
 	// alternate hostname or IP that they can resolve.
 	ApiUrlOverride *string `protobuf:"bytes,4,opt,name=api_url_override,json=apiUrlOverride,proto3,oneof" json:"api_url_override,omitempty"`
+	// PXE service URL for generated cloud-init resource links. nico-api supplies
+	// an applicable external_pxe_url or, when absent, a nonempty nico_pxe_service_url.
+	// If this field is absent, nico-pxe uses its CARBIDE_PXE_URL fallback.
 	PxeUrlOverride *string `protobuf:"bytes,5,opt,name=pxe_url_override,json=pxeUrlOverride,proto3,oneof" json:"pxe_url_override,omitempty"`
 	// MAC addresses of the host NICs behind the instance's physical
 	// interfaces, in instance interface order, without duplicates. Virtual
@@ -85450,12 +85539,15 @@ const file_nico_nico_proto_rawDesc = "" +
 	"_referenceB\v\n" +
 	"\t_graceful\"_\n" +
 	"\x1fPowerShelfStateHistoriesRequest\x12<\n" +
-	"\x0fpower_shelf_ids\x18\x01 \x03(\v2\x14.common.PowerShelfIdR\rpowerShelfIds\"\xd2\x01\n" +
+	"\x0fpower_shelf_ids\x18\x01 \x03(\v2\x14.common.PowerShelfIdR\rpowerShelfIds\"\x8e\x02\n" +
 	" PowerShelfHealthHistoriesRequest\x12<\n" +
 	"\x0fpower_shelf_ids\x18\x01 \x03(\v2\x14.common.PowerShelfIdR\rpowerShelfIds\x129\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"o\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\rR\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"o\n" +
 	"\x0fPowerShelfQuery\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tH\x00R\x04name\x88\x01\x01\x12:\n" +
 	"\x0epower_shelf_id\x18\x02 \x01(\v2\x14.common.PowerShelfIdR\fpowerShelfIdB\a\n" +
@@ -85622,13 +85714,16 @@ const file_nico_nico_proto_rawDesc = "" +
 	"\arecords\x18\x01 \x03(\v2\x19.forge.StateHistoryRecordR\arecords\"N\n" +
 	"\x1bSwitchStateHistoriesRequest\x12/\n" +
 	"\n" +
-	"switch_ids\x18\x01 \x03(\v2\x10.common.SwitchIdR\tswitchIds\"\xc1\x01\n" +
+	"switch_ids\x18\x01 \x03(\v2\x10.common.SwitchIdR\tswitchIds\"\xfd\x01\n" +
 	"\x1cSwitchHealthHistoriesRequest\x12/\n" +
 	"\n" +
 	"switch_ids\x18\x01 \x03(\v2\x10.common.SwitchIdR\tswitchIds\x129\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xae\x01\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\rR\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"\xae\x01\n" +
 	"\x0eStateHistories\x12B\n" +
 	"\thistories\x18\x01 \x03(\v2$.forge.StateHistories.HistoriesEntryR\thistories\x1aX\n" +
 	"\x0eHistoriesEntry\x12\x10\n" +
@@ -86232,13 +86327,16 @@ const file_nico_nico_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x127\n" +
 	"\x05value\x18\x02 \x01(\v2!.forge.MachineStateHistoryRecordsR\x05value:\x028\x01\"K\n" +
 	"\x1aMachineStateHistoryRecords\x12-\n" +
-	"\arecords\x18\x01 \x03(\v2\x13.forge.MachineEventR\arecords\"\xc5\x01\n" +
+	"\arecords\x18\x01 \x03(\v2\x13.forge.MachineEventR\arecords\"\x81\x02\n" +
 	"\x1dMachineHealthHistoriesRequest\x122\n" +
 	"\vmachine_ids\x18\x01 \x03(\v2\x11.common.MachineIdR\n" +
 	"machineIds\x129\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xf2\x01\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\rR\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"\xf2\x01\n" +
 	"\x0fHealthHistories\x12C\n" +
 	"\thistories\x18\x01 \x03(\v2%.forge.HealthHistories.HistoriesEntryR\thistories\x12+\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tH\x00R\rnextPageToken\x88\x01\x01\x1aY\n" +
@@ -86354,7 +86452,7 @@ const file_nico_nico_proto_rawDesc = "" +
 	"\x11_instance_type_idB\x06\n" +
 	"\x04_dpfB\t\n" +
 	"\a_hw_skuB\x1a\n" +
-	"\x18_nic_firmware_profile_idJ\x04\b\b\x10\tR\x1bnic_firmware_card_overrides\"\xe5\x10\n" +
+	"\x18_nic_firmware_profile_idJ\x04\b\b\x10\tR\x1bnic_firmware_card_overrides\"\x80\x11\n" +
 	"\rMachineStatus\x127\n" +
 	"\n" +
 	"interfaces\x18\x01 \x03(\v2\x17.forge.MachineInterfaceR\n" +
@@ -86392,7 +86490,8 @@ const file_nico_nico_proto_rawDesc = "" +
 	"\x0elldp_neighbors\x18\x19 \x03(\v2\x14.forge.InterfaceLldpR\rlldpNeighbors\x12/\n" +
 	"\n" +
 	"bmc_status\x18\x1a \x01(\v2\x10.forge.BmcStatusR\tbmcStatus\x12Y\n" +
-	"\x15nic_firmware_dispatch\x18\x1b \x01(\v2 .forge.NicFirmwareDispatchStatusH\x0fR\x13nicFirmwareDispatch\x88\x01\x01B\x11\n" +
+	"\x15nic_firmware_dispatch\x18\x1b \x01(\v2 .forge.NicFirmwareDispatchStatusH\x0fR\x13nicFirmwareDispatch\x88\x01\x01\x12\x19\n" +
+	"\bgpu_skus\x18\x1c \x03(\tR\agpuSkusB\x11\n" +
 	"\x0f_discovery_infoB\x1d\n" +
 	"\x1b_associated_host_machine_idB\x1d\n" +
 	"\x1b_last_reboot_requested_timeB\x1d\n" +

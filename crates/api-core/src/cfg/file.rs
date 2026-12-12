@@ -702,7 +702,7 @@ pub struct CarbideConfig {
     /// Maximum number of IDs accepted by `find_*_by_ids` APIs,
     /// routing profile names accepted by `FindRoutingProfilesByNames`, and
     /// card selections accepted by `SetMachineNicFirmwareConfig`. Also caps the
-    /// number of records in an explicitly paged `FindRackHealthHistories` reply.
+    /// number of records in an explicitly paged `Find*HealthHistories` reply.
     /// Default is 100.
     #[serde(default = "default_max_find_by_ids")]
     pub max_find_by_ids: u32,
@@ -935,10 +935,30 @@ pub struct CarbideConfig {
     #[serde(default = "default_pxe_public_base_url")]
     pub pxe_public_base_url: String,
 
-    /// Optional site-wide PXE service URL for Scout firmware downloads and DPU DHCP configuration.
-    /// A nonempty value takes precedence over `pxe_public_base_url` for firmware downloads.
-    /// Omitted by default; supplied strings, including empty values, are preserved.
-    /// Core reads this setting at startup, so changes require a restart.
+    /// Optional site-wide base URL for PXE services.
+    ///
+    /// `nico-api` passes this value unchanged to DPU agents for DHCPv4 advertisement:
+    ///
+    /// 1. Advertise `nico_pxe_service_url` when nonempty.
+    /// 2. If unset or empty, omit the PXE URL suboption.
+    ///
+    /// For Scout firmware downloads, the base URL is chosen in this order:
+    ///
+    /// 1. `nico_pxe_service_url`, if nonempty.
+    /// 2. `pxe_public_base_url`.
+    ///
+    /// For `pxe_url_override` in PXE and cloud-init responses, the service URL
+    /// is chosen in this order:
+    ///
+    /// 1. `external_pxe_url`, if set (including an empty string) and the request
+    ///    resolves to an interface on the static-assignments segment.
+    /// 2. `nico_pxe_service_url`, if nonempty.
+    /// 3. The PXE service's `CARBIDE_PXE_URL`, when `nico-api` returns no
+    ///    `pxe_url_override`.
+    ///
+    /// Static artifact URLs follow separate selection through
+    /// `static_pxe_url_override` and the PXE service's static URL configuration
+    /// (`CARBIDE_STATIC_PXE_URL`).
     #[serde(default)]
     pub nico_pxe_service_url: Option<String>,
 
@@ -967,9 +987,10 @@ pub struct CarbideConfig {
     pub external_api_url: Option<String>,
 
     /// Alternate PXE URL for external hosts (e.g., "http://10.0.0.1:8080"
-    /// or "http://carbide-stack-pxe.corp.example.com"). Used for cloud-init and
-    /// root CA retrieval for interfaces on the static-assignments segment,
-    /// and follows the same rules as external_api_url above.
+    /// or "http://carbide-stack-pxe.corp.example.com"). For requests resolved to
+    /// an interface on the static-assignments segment, any supplied value
+    /// (including an empty string) takes precedence over `nico_pxe_service_url`
+    /// in PXE and cloud-init instructions.
     #[serde(default)]
     pub external_pxe_url: Option<String>,
 
@@ -6878,6 +6899,7 @@ path = "credentials.yaml"
             boot_interface_observation_interval: Duration::hours(2),
             full_lockdown_recovery_enabled: true,
             instance_reboot_queue_enabled: true,
+            phone_home_pending_sla: None,
         };
 
         let config_str = serde_json::to_string(&input).unwrap();
@@ -6889,6 +6911,17 @@ path = "credentials.yaml"
     #[test]
     fn deserialize_serialize_machine_controller_config_default() {
         let input = MachineStateControllerConfig::default();
+        let config_str = serde_json::to_string(&input).unwrap();
+        let config: MachineStateControllerConfig = serde_json::from_str(&config_str).unwrap();
+        assert_eq!(config, input);
+    }
+
+    #[test]
+    fn deserialize_serialize_machine_controller_config_with_phone_home_pending_sla() {
+        let input = MachineStateControllerConfig {
+            phone_home_pending_sla: Some(Duration::minutes(30)),
+            ..Default::default()
+        };
         let config_str = serde_json::to_string(&input).unwrap();
         let config: MachineStateControllerConfig = serde_json::from_str(&config_str).unwrap();
         assert_eq!(config, input);
@@ -6930,6 +6963,7 @@ path = "credentials.yaml"
                 boot_interface_observation_interval: Duration::hours(2),
                 full_lockdown_recovery_enabled: false,
                 instance_reboot_queue_enabled: false,
+                phone_home_pending_sla: None,
             }
         );
     }
@@ -6957,6 +6991,7 @@ path = "credentials.yaml"
                 boot_interface_observation_interval: Duration::minutes(10),
                 full_lockdown_recovery_enabled: false,
                 instance_reboot_queue_enabled: false,
+                phone_home_pending_sla: None,
             }
         );
     }
@@ -7003,6 +7038,39 @@ path = "credentials.yaml"
             }
             "a timeout must be a duration" {
                 "invalid" => Fails,
+            }
+        );
+    }
+
+    #[test]
+    fn phone_home_pending_sla_accepts_only_one_minute_to_seven_days() {
+        scenarios!(
+            run = |limit: Option<&str>| {
+                let config_json = match limit {
+                    Some(limit) => format!(r#"{{"phone_home_pending_sla":"{limit}"}}"#),
+                    None => "{}".to_owned(),
+                };
+                serde_json::from_str::<MachineStateControllerConfig>(&config_json)
+                    .map(|config| config.phone_home_pending_sla)
+                    .map_err(drop)
+            };
+            "omitting the key applies no SLA" {
+                None => Yields(None),
+            }
+            "a duration within the range is kept, bounds included" {
+                Some("30m") => Yields(Some(Duration::minutes(30))),
+                Some("1m") => Yields(Some(Duration::minutes(1))),
+                Some("7d") => Yields(Some(Duration::days(7))),
+            }
+            "a duration outside the range fails configuration loading" {
+                Some("59s") => Fails,
+                Some("8d") => Fails,
+                Some("0s") => Fails,
+                Some("-5m") => Fails,
+            }
+            "a value that is not a duration fails configuration loading" {
+                Some("invalid") => Fails,
+                Some("") => Fails,
             }
         );
     }
